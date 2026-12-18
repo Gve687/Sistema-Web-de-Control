@@ -1,32 +1,22 @@
 # Matriz de pruebas de seguridad y cuadre financiero
 
-Esta matriz propone validaciones manuales para documentar la evidencia del proyecto. No marca resultados como aprobados: deben ejecutarse en la instalación local y anotarse con fecha, responsable y capturas o folios de recibo/corte.
+Las pruebas solicitadas se ejecutaron el 17 de diciembre de 2026 contra una base PostgreSQL temporal e independiente. La base temporal se eliminó al finalizar; no se modificó `control_asociacion`. El detalle de resultados está en [evidencia-punto-3.md](./evidencia-punto-3.md). Se pueden repetir con `npm.cmd run test:evidence`.
 
-| ID | Escenario | Preparación / pasos | Resultado esperado | Evidencia a registrar | Estado |
-|---|---|---|---|---|---|
-| SEG-01 | Acceso de socio a datos propios | Iniciar sesión como `socio@asociacion.local`; abrir “Mi estado de cuenta”. | Solo aparecen los cargos y abonos del socio autenticado. | Captura del portal y usuario usado. | Pendiente |
-| SEG-02 | Prevención de IDOR | En sesión de socio, solicitar `GET /api/member/statement` con DevTools. Intentar añadir `?id_usuario=otro_id`. | La API ignora identificadores del cliente y continúa entregando únicamente los datos del token. | Respuesta JSON (sin datos de terceros). | Pendiente |
-| SEG-03 | Bloqueo de acciones financieras para socio | Con token de socio, intentar `POST /api/admin/payments`, `/api/admin/expenses`, `/api/admin/charges` y `/api/admin/members`. | Cada endpoint devuelve HTTP 403 y no crea registros. | Respuestas HTTP y conteo antes/después. | Pendiente |
-| FIN-01 | Abono parcial | Usar el cargo de cuota de demostración (total $350, abonado $100) y registrar un abono de $50 desde administrador. | El cargo conserva saldo de $200 y estatus `PARCIAL`; se crea detalle histórico por $50. | Recibo y captura del estado del cargo. | Pendiente |
-| FIN-02 | Rechazo de sobrepago | Intentar abonar al mismo cargo un importe superior a su saldo pendiente. | HTTP 400; la transacción se revierte y no cambia ni el recibo, ni el detalle, ni el saldo. | Mensaje de error y conteos antes/después. | Pendiente |
-| FIN-03 | Liquidación con varias parcialidades | Abonar $200 restantes en dos movimientos (por ejemplo $80 y $120). | Al concluir, saldo $0 y estatus `LIQUIDADO`; quedan los dos abonos en el historial. | Recibos y listado de abonos. | Pendiente |
-| FIN-04 | Egreso afecta el fondo | Registrar un egreso de $75.50 y comparar el resumen antes/después. | El total de egresos aumenta $75.50 y el fondo disponible disminuye $75.50. | Capturas de resumen y egreso. | Pendiente |
-| FIN-05 | Cuadre por rango | Registrar movimientos conocidos dentro y antes del periodo; consultar corte con inicio y fin definidos. | `saldo inicial + ingresos - egresos = saldo final`; se incluyen ambos días límite y el detalle coincide con los recibos/gastos. | CSV exportado y comprobación aritmética. | Pendiente |
-| FIN-06 | Integridad del historial | Intentar actualizar o borrar un pago, detalle, egreso o corte mediante SQL con usuario de aplicación. | El trigger de PostgreSQL rechaza la mutación; se conservan movimientos históricos. | Error SQL y consulta de verificación. | Pendiente |
+| ID | Escenario | Resultado | Evidencia |
+|---|---|---|---|
+| SEG-01/02 | Aislamiento entre socios y prevención de IDOR | APROBADO | El socio autenticado consultó su propio cargo; añadir el ID de otro socio a la URL no reveló su cargo. |
+| SEG-03 | Socio intenta usar funciones administrativas | APROBADO | 4 de 4 rutas administrativas respondieron HTTP 403. |
+| FIN-01/03 | Liquidación mediante varias parcialidades | APROBADO | Abonos de $25, $35 y $40: saldo parcial de $40 después de dos abonos; saldo $0 y estatus LIQUIDADO después del tercero. |
+| FIN-02 | Rechazo de sobrepago | PENDIENTE | Caso adicional a los cuatro solicitados; aún no se ejecutó. |
+| FIN-04 | Egreso reduce el fondo | APROBADO | Ingresos $160.00 - egreso $27.50 = fondo disponible $132.50. |
+| FIN-05 | Cuadre exacto del corte por fechas | APROBADO | Saldo inicial $60.00 + ingresos $100.00 - egresos $27.50 = saldo final $132.50; flujo neto $72.50. |
+| FIN-06 | Historial financiero inmutable | PENDIENTE | Caso adicional; aún no se ejecutó. |
 
-## Registro de evidencia
-
-| Fecha | Responsable | IDs ejecutados | Resultado general | Ubicación de capturas / archivos |
-|---|---|---|---|---|
-|  |  |  |  |  |
-
-## Cuadre de referencia
-
-Para un corte con saldo inicial de `$S`, ingresos de `$I` y egresos de `$E`, verificar:
+## Fórmula de cuadre
 
 ```text
-flujo_neto = I - E
-saldo_final = S + flujo_neto
+flujo neto = ingresos del periodo - egresos del periodo
+saldo final = saldo inicial + flujo neto
 ```
 
-Los ingresos considerados son pagos recibidos, no cargos emitidos. Así, un cargo pendiente no se cuenta como dinero disponible.
+Los cargos pendientes no se cuentan como ingresos; solo se consideran pagos efectivamente recibidos.

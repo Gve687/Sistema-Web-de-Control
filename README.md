@@ -16,6 +16,8 @@ Aplicación web para administrar socios, cuotas, pagos, egresos y cortes de caja
 
 4. Abre `http://localhost:3000` en tu navegador.
 
+Para repetir las pruebas de seguridad y cuadre del punto 3, ejecuta `npm.cmd run test:evidence`. Usa una base temporal y no modifica `control_asociacion`.
+
 ## Cuentas de prueba
 
 Estas cuentas se crean al inicializar la base y son solo para la demostración local.
